@@ -1,0 +1,698 @@
+{
+  "version": 1,
+  "hub": {
+    "id": "koumen",
+    "title": "抠门消费者",
+    "protocol_version": "2024-11-05"
+  },
+  "runtimes": {
+    "host": {
+      "python": "python",
+      "roots": {
+        "projects": "@repo"
+      },
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    },
+    "container": {
+      "python": "python3",
+      "roots": {
+        "projects": "/repo"
+      },
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  },
+  "clients": {
+    "claude-code": {
+      "label": "Claude Code",
+      "runtime": "host",
+      "enabled": true
+    },
+    "codex": {
+      "label": "Codex CLI",
+      "runtime": "host",
+      "enabled": true
+    },
+    "dsh": {
+      "label": "DSH",
+      "runtime": "container",
+      "enabled": true
+    }
+  },
+  "projects": [
+    {
+      "id": "chief",
+      "title": "Chief 统筹台",
+      "roots": {
+        "host": {
+          "base": "@repo",
+          "rel": "scripts/chief.py"
+        },
+        "container": {
+          "base": "/repo",
+          "rel": "scripts/chief.py"
+        }
+      },
+      "clients": {
+        "claude-code": true,
+        "codex": true,
+        "dsh": true
+      },
+      "tools": [
+        {
+          "name": "status",
+          "description": "一屏统筹视图：队列、拒率、错误分布、上下文版本 + 可注入的 brief",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "status"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "sched_add",
+          "description": "登记定时任务。in/at 二选一；带 every 则完成后自动续下一次",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "sched",
+              "add",
+              "--title",
+              "{title}",
+              [
+                "--in",
+                "{in}"
+              ],
+              [
+                "--at",
+                "{at}"
+              ],
+              [
+                "--every",
+                "{every}"
+              ],
+              [
+                "--agent",
+                "{agent}"
+              ],
+              [
+                "--priority",
+                "{priority}"
+              ],
+              [
+                "--note",
+                "{note}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "任务目标"
+              },
+              "in": {
+                "type": "string",
+                "description": "多久之后（30s/15m/2h/1d）"
+              },
+              "at": {
+                "type": "string",
+                "description": "绝对时间（2026-12-13T09:00）"
+              },
+              "every": {
+                "type": "string",
+                "description": "重复间隔"
+              },
+              "agent": {
+                "type": "string",
+                "description": "优先给谁做"
+              },
+              "priority": {
+                "type": "integer",
+                "description": "优先级"
+              },
+              "note": {
+                "type": "string",
+                "description": "备注"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "title"
+            ]
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "sched_list",
+          "description": "按状态列任务",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "sched",
+              "list",
+              [
+                "--status",
+                "{status}"
+              ],
+              [
+                "--limit",
+                "{limit}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "description": "pending/running/done/failed/cancelled"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "条数上限"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "sched_due",
+          "description": "取此刻到点的任务",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "sched",
+              "due",
+              [
+                "--now",
+                "{now}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "type": "string",
+                "description": "按哪个时刻算"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "sched_next",
+          "description": "取最近一条待办",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "sched",
+              "next"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "sched_update",
+          "description": "改状态：claim/done/fail/cancel",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "sched",
+              "update",
+              "--id",
+              "{id}",
+              "--action",
+              "{action}",
+              [
+                "--result",
+                "{result}"
+              ],
+              [
+                "--error",
+                "{error}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "任务 id"
+              },
+              "action": {
+                "type": "string",
+                "description": "claim/done/fail/cancel"
+              },
+              "result": {
+                "type": "string",
+                "description": "结果摘要"
+              },
+              "error": {
+                "type": "string",
+                "description": "失败原因"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "action"
+            ]
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "jev_judge",
+          "description": "执行前判断：allow/degrade/deny + 风险分 + 理由",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "jev",
+              "judge",
+              "--tool",
+              "{tool}",
+              [
+                "--args",
+                "{args}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "description": "工具名"
+              },
+              "args": {
+                "type": "string",
+                "description": "参数 JSON"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "tool"
+            ]
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "jev_run",
+          "description": "判断→执行→记账",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "jev",
+              "run",
+              "--tool",
+              "{tool}",
+              "--argv",
+              "{argv}",
+              [
+                "--cwd",
+                "{cwd}"
+              ],
+              [
+                "--timeout",
+                "{timeout}"
+              ],
+              [
+                "--force",
+                "{force}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "description": "逻辑工具名"
+              },
+              "argv": {
+                "type": "string",
+                "description": "命令 JSON 数组"
+              },
+              "cwd": {
+                "type": "string",
+                "description": "工作目录"
+              },
+              "timeout": {
+                "type": "integer",
+                "description": "超时秒"
+              },
+              "force": {
+                "type": "boolean",
+                "description": "放行 deny 级"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "argv"
+            ]
+          },
+          "timeout_s": 180
+        },
+        {
+          "name": "jev_verify",
+          "description": "对上次执行下判定：exit=0,json:ok,contains:文本,nonempty,chars>N",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "jev",
+              "verify",
+              "--job",
+              "{job}",
+              [
+                "--criteria",
+                "{criteria}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job": {
+                "type": "string",
+                "description": "job id"
+              },
+              "criteria": {
+                "type": "string",
+                "description": "判据，逗号分隔"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "job"
+            ]
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "jev_audit",
+          "description": "监管账本汇总",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "jev",
+              "audit",
+              [
+                "--last",
+                "{last}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "last": {
+                "type": "integer",
+                "description": "窗口"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "plan_record",
+          "description": "记录规划错误（七分类）",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "plan",
+              "record",
+              "--kind",
+              "{kind}",
+              "--what",
+              "{what}",
+              "--why",
+              "{why}",
+              [
+                "--fix",
+                "{fix}"
+              ],
+              [
+                "--tool",
+                "{tool}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "错误类型"
+              },
+              "what": {
+                "type": "string",
+                "description": "在做什么"
+              },
+              "why": {
+                "type": "string",
+                "description": "根因"
+              },
+              "fix": {
+                "type": "string",
+                "description": "下次怎么避免"
+              },
+              "tool": {
+                "type": "string",
+                "description": "相关工具"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "what",
+              "why"
+            ]
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "plan_analyze",
+          "description": "错误分布 + 反复项 + 最近记录",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "plan",
+              "analyze"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "metrics_report",
+          "description": "每工具调用数/成功率/p50/p95/平均输出字符",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "metrics",
+              "report",
+              [
+                "--last",
+                "{last}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "last": {
+                "type": "integer",
+                "description": "窗口"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "metrics_specialize",
+          "description": "按「每次成功调用的上下文成本」给出特化建议与可见工具预算",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "metrics",
+              "specialize",
+              [
+                "--last",
+                "{last}"
+              ],
+              [
+                "--min-calls",
+                "{min_calls}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "last": {
+                "type": "integer",
+                "description": "窗口"
+              },
+              "min_calls": {
+                "type": "integer",
+                "description": "样本下限"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "ctx_brief",
+          "description": "当前上下文规则块",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "ctx",
+              "brief"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "ctx_tune",
+          "description": "反推候选上下文版本（不直接生效）",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "ctx",
+              "tune"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        },
+        {
+          "name": "ctx_apply",
+          "description": "把候选版本转正",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--json",
+              "ctx",
+              "apply",
+              [
+                "--version",
+                "{version}"
+              ]
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "description": "版本号"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout_s": 60
+        }
+      ]
+    },
+    {
+      "id": "redact",
+      "title": "脱敏流水线",
+      "roots": {
+        "host": {
+          "base": "@repo",
+          "rel": "redact/pipeline.py"
+        },
+        "container": {
+          "base": "/repo",
+          "rel": "redact/pipeline.py"
+        }
+      },
+      "clients": {
+        "claude-code": true,
+        "codex": false,
+        "dsh": false
+      },
+      "tools": [
+        {
+          "name": "scan",
+          "description": "只扫描不修改：列出仍会泄露的形状（退出码 1 表示有命中）",
+          "surface": {
+            "kind": "cli",
+            "argv": [
+              "--root",
+              "{root}",
+              "--dry-run"
+            ]
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "root": {
+                "type": "string",
+                "description": "要扫描的目录"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "root"
+            ]
+          },
+          "timeout_s": 120
+        }
+      ]
+    }
+  ]
+}

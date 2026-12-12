@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行期状态：队列、指标、日志 —— 不该进仓库
+state/
+redact-log.jsonl
+mcp/out/
+
+# 本地脱敏覆盖规则：里面是真实主机名/用户名，绝不提交
+redact/.redact-local.json
+
+# 配置备份
+*.bak-*
+redact-semantic-review.md
